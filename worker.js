@@ -319,6 +319,120 @@ async function checkDeploy(env) {
   }
 }
 __name(checkDeploy, "checkDeploy");
+async function fenRecall(env, q) {
+  // Read-only search over Fen's own memories and journal entries. It only ever calls sbSel.
+  // Entries before MODEL_CUTOFF were written on the previous model. Update this if the model changes again.
+  var MODEL_CUTOFF = "2026-12-01";
+  q = q || {};
+  function writer(ts) {
+    return ts && String(ts).slice(0, 10) < MODEL_CUTOFF ? "claude-sonnet-4 (previous model, before the June to December 2026 gap)" : "claude-sonnet-5-5 (current model)";
+  }
+  function clean(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z0-9_\- ]/g, " ").trim();
+  }
+  function ident(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z0-9_\-]/g, "");
+  }
+  function clip(s, n) {
+    s = String(s || "");
+    return s.length > n ? s.slice(0, n) + " [truncated, " + s.length + " characters in total]" : s;
+  }
+  function day(s) {
+    return /^\d{4}-\d{2}-\d{2}/.test(String(s || "")) ? String(s).slice(0, 10) : null;
+  }
+  var limit = Math.max(1, Math.min(40, parseInt(q.limit) || 15));
+  var source = q.source === "memories" || q.source === "journals" ? q.source : "both";
+  var out = { read_only: true };
+
+  // Open one journal entry in full.
+  if (q.open_wake !== undefined && q.open_wake !== null && q.open_wake !== "") {
+    var ow = parseInt(q.open_wake);
+    if (isNaN(ow)) return JSON.stringify({ read_only: true, error: "open_wake must be a wake number" });
+    var one = await sbSel(env, "wakes", "?wake_number=eq." + ow + "&select=wake_number,woke_at,chosen_mode,why,thought_summary,journal_entry,next_task,completion_condition,completion_evidence,meta_note");
+    if (!one || !one.length) return JSON.stringify({ read_only: true, error: "No wake " + ow + " found" });
+    var o = one[0];
+    o.written_by = writer(o.woke_at);
+    o.journal_entry = clip(o.journal_entry, 12000);
+    var om = await sbSel(env, "memories", "?wake_number=eq." + ow + "&select=id,type,title,importance,active,thread_id&order=id.asc");
+    return JSON.stringify({ read_only: true, wake: o, memories_saved_with_this_wake_number: om || [] });
+  }
+
+  var terms = clean(q.query).split(/\s+/).filter(function(t) { return t.length > 1; }).slice(0, 5);
+  var wf = parseInt(q.wake_from);
+  var wt = parseInt(q.wake_to);
+  var df = day(q.date_from);
+  var dt = day(q.date_to);
+
+  // Open commitments: what she said she would do next, beside what the following wakes recorded.
+  if (q.commitments) {
+    var cp = "?select=wake_number,woke_at,chosen_mode,next_task,completion_condition,completion_evidence&order=wake_number.desc&limit=" + limit;
+    if (!isNaN(wf)) cp += "&wake_number=gte." + wf;
+    if (!isNaN(wt)) cp += "&wake_number=lte." + wt;
+    var cw = await sbSel(env, "wakes", cp) || [];
+    out.how_to_read = "next_task is what you said you would do next. Compare it with the chosen_mode and completion_evidence of the wake after it. Nothing here proves a task was done; it only shows what was recorded.";
+    out.wakes = cw.map(function(w) {
+      return { wake_number: w.wake_number, date: String(w.woke_at || "").slice(0, 16), written_by: writer(w.woke_at), chosen_mode: w.chosen_mode, next_task: clip(w.next_task, 500), completion_condition: clip(w.completion_condition, 300), completion_evidence: clip(w.completion_evidence, 500) };
+    });
+    return JSON.stringify(out);
+  }
+
+  if (source !== "journals") {
+    var mp = "?select=id,created_at,wake_number,type,title,content,importance,active,thread_id&order=created_at.desc&limit=" + limit;
+    if (terms.length) mp += "&and=(" + terms.map(function(t) { return "or(title.ilike.*" + encodeURIComponent(t) + "*,content.ilike.*" + encodeURIComponent(t) + "*)"; }).join(",") + ")";
+    if (!isNaN(wf)) mp += "&wake_number=gte." + wf;
+    if (!isNaN(wt)) mp += "&wake_number=lte." + wt;
+    if (df) mp += "&created_at=gte." + df + "T00:00:00Z";
+    if (dt) mp += "&created_at=lte." + dt + "T23:59:59Z";
+    if (q.thread_id) mp += "&thread_id=eq." + ident(q.thread_id);
+    if (q.type) mp += "&type=eq." + ident(q.type);
+    if (q.active_only) mp += "&active=eq.true";
+    var mem = await sbSel(env, "memories", mp);
+    if (mem === null) {
+      out.memories_error = "memory search failed";
+      mem = [];
+    }
+    // Which memories are in the default wake view right now (top 30 active by importance, then recency).
+    var topIds = [];
+    try {
+      var top = await sbSel(env, "memories", "?active=eq.true&order=importance.desc,created_at.desc&limit=30&select=id") || [];
+      topIds = top.map(function(m) { return m.id; });
+    } catch (eTop) {}
+    out.memories = mem.map(function(m) {
+      return { id: m.id, wake_number: m.wake_number, date: String(m.created_at || "").slice(0, 10), written_by: writer(m.created_at), type: m.type, title: m.title, content: clip(m.content, 700), importance: m.importance, active: m.active, thread_id: m.thread_id, in_default_wake_view: topIds.indexOf(m.id) >= 0 };
+    });
+    if (mem.length >= limit) out.memories_note = "Limit of " + limit + " reached. There may be more: narrow the search or raise limit (maximum 40).";
+  }
+
+  if (source !== "memories" && !q.thread_id && !q.type) {
+    var wp = "?select=wake_number,woke_at,chosen_mode,thought_summary,next_task,journal_entry&order=wake_number.desc&limit=" + limit;
+    if (terms.length) wp += "&and=(" + terms.map(function(t) { var e = encodeURIComponent(t); return "or(journal_entry.ilike.*" + e + "*,thought_summary.ilike.*" + e + "*,next_task.ilike.*" + e + "*)"; }).join(",") + ")";
+    if (!isNaN(wf)) wp += "&wake_number=gte." + wf;
+    if (!isNaN(wt)) wp += "&wake_number=lte." + wt;
+    if (df) wp += "&woke_at=gte." + df + "T00:00:00Z";
+    if (dt) wp += "&woke_at=lte." + dt + "T23:59:59Z";
+    var wk = await sbSel(env, "wakes", wp);
+    if (wk === null) {
+      out.journals_error = "journal search failed";
+      wk = [];
+    }
+    out.journal_entries = wk.map(function(w) {
+      var j = String(w.journal_entry || "");
+      var ex = "";
+      if (terms.length) {
+        var pos = j.toLowerCase().indexOf(terms[0]);
+        if (pos >= 0) ex = (pos > 220 ? "..." : "") + j.slice(Math.max(0, pos - 220), pos + 280) + (pos + 280 < j.length ? "..." : "");
+      }
+      if (!ex) ex = clip(j, 400);
+      return { wake_number: w.wake_number, date: String(w.woke_at || "").slice(0, 16), written_by: writer(w.woke_at), chosen_mode: w.chosen_mode, summary: clip(w.thought_summary, 300), next_task: clip(w.next_task, 300), journal_excerpt: ex, journal_length: j.length };
+    });
+    out.journals_note = "Excerpts only. Call recall with open_wake set to a wake number to read that journal entry in full." + (wk.length >= limit ? " Limit of " + limit + " reached; there may be more." : "");
+  }
+
+  var s = JSON.stringify(out);
+  if (s.length > 45000) s = JSON.stringify({ read_only: true, error: "Result too large (" + s.length + " characters). Narrow the search or lower limit.", memories_found: (out.memories || []).length, journal_entries_found: (out.journal_entries || []).length });
+  return s;
+}
+__name(fenRecall, "fenRecall");
 async function callAnthropicWithTools(env, system, messages, maxTokens) {
   var tools = [
     { type: "web_search_20250305", name: "web_search", max_uses: 3 },
