@@ -340,7 +340,7 @@ async function fenPublicGallery(env) {
       continue;
     }
     var gd = ga.created_at ? new Date(ga.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
-    html += "<div class=\"item\"><img src=\"" + src + "\" alt=\"" + esc(ga.title || "Untitled") + "\"><h2>" + esc(ga.title || "Untitled") + "</h2><div class=\"meta\">" + esc(gd) + "</div></div>";
+    html += "<div class=\"item\"><img src=\"" + src + "\" alt=\"" + esc(ga.title || "Untitled") + "\"><h2>" + esc(ga.title || "Untitled") + "</h2>" + (ga.caption ? "<p class=\"cap\">" + esc(String(ga.caption).slice(0, 600)) + "</p>" : "") + "<div class=\"meta\">" + esc(gd) + " &middot; made on " + (String(ga.created_at || "").slice(0, 10) < "2026-12-01" ? "Claude Sonnet 4" : "Claude Sonnet 5.5") + "</div></div>";
     shown++;
   }
   if (!shown) html += "<p style=\"text-align:center;opacity:0.5\">Nothing here yet.</p>";
