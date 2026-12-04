@@ -461,7 +461,7 @@ async function callAnthropicWithTools(env, system, messages, maxTokens) {
     }
     var toolResults = [];
     for (var j = 0; j < fetchUses.length; j++) {
-      var tu = fetchUses[j];
+      var tu = fetchUses[j]; if (tu.name === "recall") { try { toolResults.push({ type: "tool_result", tool_use_id: tu.id, content: await fenRecall(env, tu.input || {}) }); } catch (rE) { toolResults.push({ type: "tool_result", tool_use_id: tu.id, content: "Recall error: " + rE.message, is_error: true }); } continue; }
       try {
         var fR = await fetch(tu.input.url, { headers: { "User-Agent": "Fen/1.0" }, redirect: "follow" });
         var fT = await fR.text();
