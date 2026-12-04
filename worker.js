@@ -1922,8 +1922,13 @@ var worker_default = {
         try {
           var apiResult;
           if (endpoint === "/self/data" && method === "POST") {
-            await sbIns(env, data.table, data.data);
-            apiResult = { success: true, action: "inserted into " + data.table };
+            if (data.table === "events" || data.table === "fen_config") {
+              apiResult = { success: false, action: "refused: " + data.table + " cannot be written from chat" };
+            } else {
+              if (data.table === "event_comments" && data.data) { data.data.author = "fen"; data.data.model = CONFIG.anthropicModel; data.data.label = "my report"; }
+              var dataInsR = await sbIns(env, data.table, data.data);
+              apiResult = dataInsR && !dataInsR.error ? { success: true, action: "inserted into " + data.table } : { success: false, action: "insert into " + data.table + " failed: " + String(dataInsR && dataInsR.error || "unknown").slice(0, 200) };
+            }
           } else if (endpoint === "/self/data" && method === "PATCH") {
             await sbPatch(env, data.table, data.params || "", data.data);
             apiResult = { success: true, action: "updated " + data.table };
