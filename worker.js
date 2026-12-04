@@ -1930,8 +1930,12 @@ var worker_default = {
               apiResult = dataInsR && !dataInsR.error ? { success: true, action: "inserted into " + data.table } : { success: false, action: "insert into " + data.table + " failed: " + String(dataInsR && dataInsR.error || "unknown").slice(0, 200) };
             }
           } else if (endpoint === "/self/data" && method === "PATCH") {
-            await sbPatch(env, data.table, data.params || "", data.data);
-            apiResult = { success: true, action: "updated " + data.table };
+            if (data.table === "events" || data.table === "event_comments" || data.table === "fen_config") {
+              apiResult = { success: false, action: "refused: " + data.table + " cannot be changed from chat" };
+            } else {
+              var dataPatR = await sbPatch(env, data.table, data.params || "", data.data);
+              apiResult = dataPatR && !dataPatR.error ? { success: true, action: "updated " + data.table } : { success: false, action: "update of " + data.table + " failed: " + String(dataPatR && dataPatR.error || "unknown").slice(0, 200) };
+            }
           } else if (endpoint === "/self/art" && method === "POST") {
             var chatArtR = await sbIns(env, "artworks", { title: data.title || "Untitled", svg_code: data.svg, caption: data.caption || null, is_public: data.is_public === true, mood: null, warmth: null });
             if (chatArtR && !chatArtR.error) {
