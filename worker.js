@@ -280,8 +280,10 @@ async function sbDel(env, t, p) {
   });
   if (!r.ok) {
     var txt = await r.text();
+    logEvent("write_failed", "delete from " + t + " failed (HTTP " + r.status + ")", { table: t, where: p || "", error: txt.slice(0, 500) }, false, t);
     return { error: txt, status: r.status };
   }
+  logEvent("deleted", "deleted from " + t + " where " + String(p || "(all rows)").slice(0, 120), { table: t, where: p || "" }, true, t);
   return { ok: true };
 }
 __name(sbDel, "sbDel");
