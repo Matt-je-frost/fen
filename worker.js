@@ -1599,7 +1599,7 @@ var worker_default = {
         var codeMsg = body.messages ? body.messages.slice() : [];
         codeMsg.push({ role: "assistant", content: cleanReply });
         codeMsg.push({ role: "user", content: "[SYSTEM: Here is your source code (" + selfReadCode.length + " chars). Examine it and respond.]\\n\\n" + selfReadCode.slice(0, 12e3) + (selfReadCode.length > 12e3 ? "\\n\\n[truncated at 12000 of " + selfReadCode.length + " chars]" : "") });
-        var codeResult = await callAnthropicWithTools(env, sys2, codeMsg, 1500);
+        var codeResult = await callAnthropicWithTools(env, sys2, codeMsg, 4000);
         if (!codeResult.error) {
           cleanReply = codeResult.text || cleanReply;
         }
