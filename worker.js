@@ -353,11 +353,14 @@ async function fenRenderPng(env, body) {
   var acc = env.CLOUDFLARE_ACCOUNT_ID;
   var tok = env.CLOUDFLARE_API_TOKEN;
   fenRenderPng.lastError = ""; if (!acc || !tok) { fenRenderPng.lastError = "no Cloudflare credentials"; return null; }
-  var r = await fetch("https://api.cloudflare.com/client/v4/accounts/" + acc + "/browser-rendering/screenshot", {
-    method: "POST",
-    headers: { "Authorization": "Bearer " + tok, "Content-Type": "application/json" },
-    body: JSON.stringify(body)
-  });
+  var shotUrl = "https://api.cloudflare.com/client/v4/accounts/" + acc + "/browser-rendering/screenshot";
+  var shotOpts = { method: "POST", headers: { "Authorization": "Bearer " + tok, "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  var r = await fetch(shotUrl, shotOpts);
+  // The renderer rate-limits requests made close together (HTTP 429). Wait and try again, twice at most.
+  for (var attempt = 0; attempt < 2 && r.status === 429; attempt++) {
+    await new Promise(function(res) { setTimeout(res, 3000 * (attempt + 1)); });
+    r = await fetch(shotUrl, shotOpts);
+  }
   if (!r.ok) { fenRenderPng.lastError = "Browser Run returned HTTP " + r.status + ": " + (await r.text()).slice(0, 240); return null; }
   var bytes = new Uint8Array(await r.arrayBuffer());
   if (!bytes.length || bytes.length > 4000000) { fenRenderPng.lastError = "image was empty or too large (" + bytes.length + " bytes)"; return null; }
