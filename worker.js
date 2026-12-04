@@ -887,7 +887,7 @@ function rGallery(){
       var dateStr=d.toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
       var svg=a.svg_code||"";
       var imgSrc="";if(svg.indexOf("data:image/")===0){imgSrc=svg;}else{try{imgSrc="data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(svg)));}catch(e){imgSrc="";}}
-      return '<div style="padding-bottom:20px;border-bottom:1px solid var(--bd)"><div class="wm"><span class="wn">'+(a.title||"Untitled")+'</span><span>'+(a.wake_number?"wake #"+a.wake_number:"conversation")+" - "+dateStr+'</span></div><div style="background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:16px;text-align:center;margin-top:8px">'+(imgSrc?'<img src="'+imgSrc+'" style="max-width:100%;max-height:300px;border-radius:2px" />':'<p class="es">Could not render artwork</p>')+'</div></div>';
+      return '<div style="padding-bottom:20px;border-bottom:1px solid var(--bd)"><div class="wm"><span class="wn">'+(a.title||"Untitled")+'</span><span>'+(a.wake_number?"wake #"+a.wake_number:"conversation")+" - "+dateStr+'</span></div><div style="background:var(--bg);border:1px solid var(--bd);border-radius:4px;padding:16px;text-align:center;margin-top:8px">'+(imgSrc?'<img class="gimg" src="'+imgSrc+'" style="max-width:100%;max-height:300px;border-radius:2px;cursor:zoom-in" />':'<p class="es">Could not render artwork</p>')+'</div></div>';
     }).join("")+'</div>';
   })
   .catch(function(e){el.innerHTML='<p class="es">Error: '+e.message+'</p>';});
