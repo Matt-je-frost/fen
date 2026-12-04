@@ -541,7 +541,7 @@ async function fenWake(env, wakeIntention) {
     } catch (e) {}
     if (taskCtx) um += "\\n" + taskCtx;
     if (wakeIntention) um = "WAKE INTENTION: " + wakeIntention + "\\n\\n" + um;
-    var wakeResult = await callAnthropicWithTools(env, sys, [{ role: "user", content: um }], 2500);
+    var wakeResult = await callAnthropicWithTools(env, sys, [{ role: "user", content: um }], 8000);
     if (wakeResult.error) {
       await env.FEN_STATE.put("last-error", wakeResult.error);
       await env.FEN_STATE.put("wake-lock", "");
