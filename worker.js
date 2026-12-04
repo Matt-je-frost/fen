@@ -454,7 +454,7 @@ async function callAnthropicWithTools(env, system, messages, maxTokens) {
     for (var i = 0; i < (data.content || []).length; i++) {
       var blk = data.content[i];
       if (blk.type === "text") textParts.push(blk.text);
-      else if (blk.type === "tool_use" && blk.name === "fetch_url") fetchUses.push(blk);
+      else if (blk.type === "tool_use" && (blk.name === "fetch_url" || blk.name === "recall")) fetchUses.push(blk);
     }
     if (fetchUses.length === 0 || data.stop_reason === "end_turn") {
       return { error: null, text: textParts.join(""), content: data.content };
