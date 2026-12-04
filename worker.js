@@ -1718,6 +1718,15 @@ __name(getVRHTML, "getVRHTML");
 var worker_default = {
   async scheduled(c, env, ctx) {
     ctx.waitUntil((async function() {
+      try {
+        var lastTick = await env.FEN_STATE.get("last-tick");
+        var nowTick = Date.now();
+        if (lastTick && nowTick - parseInt(lastTick) > 40 * 60000) {
+          logEvent("gap", "no scheduler tick for " + Math.round((nowTick - parseInt(lastTick)) / 60000) + " minutes", { last_tick: new Date(parseInt(lastTick)).toISOString(), this_tick: new Date(nowTick).toISOString() }, false);
+          await flushEvents(env);
+        }
+        await env.FEN_STATE.put("last-tick", String(nowTick));
+      } catch (eTick) {}
       if (await checkDeploy(env)) return;
       var intervalMin = parseInt(await env.FEN_STATE.get("wake-interval-minutes") || "180");
       if (intervalMin < 60) intervalMin = 60;
