@@ -348,6 +348,135 @@ async function fenPublicGallery(env) {
   return new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } });
 }
 __name(fenPublicGallery, "fenPublicGallery");
+async function fenRenderPng(env, body) {
+  // Renders a URL or an HTML string to a PNG with Cloudflare Browser Run. Returns base64, or null on any failure.
+  var acc = env.CLOUDFLARE_ACCOUNT_ID;
+  var tok = env.CLOUDFLARE_API_TOKEN;
+  if (!acc || !tok) return null;
+  var r = await fetch("https://api.cloudflare.com/client/v4/accounts/" + acc + "/browser-rendering/screenshot", {
+    method: "POST",
+    headers: { "Authorization": "Bearer " + tok, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) return null;
+  var bytes = new Uint8Array(await r.arrayBuffer());
+  if (!bytes.length || bytes.length > 4000000) return null;
+  var bin = "";
+  for (var i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
+  return btoa(bin);
+}
+__name(fenRenderPng, "fenRenderPng");
+async function fenRecallWorks(env, q) {
+  // Read-only view of things Fen has made: artworks, creations and sent emails. It only ever calls sbSel.
+  var MODEL_CUTOFF = "2026-12-01";
+  function writer(ts) {
+    return ts && String(ts).slice(0, 10) < MODEL_CUTOFF ? "claude-sonnet-4 (previous model, before the June to December 2026 gap)" : "claude-sonnet-5-5 (current model)";
+  }
+  function ident(s) {
+    return String(s || "").toLowerCase().replace(/[^a-z0-9_\-]/g, "");
+  }
+  function clip(s, n) {
+    s = String(s || "");
+    return s.length > n ? s.slice(0, n) + " [truncated, " + s.length + " characters in total]" : s;
+  }
+  function day(s) {
+    return /^\d{4}-\d{2}-\d{2}/.test(String(s || "")) ? String(s).slice(0, 10) : null;
+  }
+  function isSelfView(a) {
+    return a.mood === "self-perception" || String(a.title || "").indexOf("self-view") === 0;
+  }
+  var limit = Math.max(1, Math.min(40, parseInt(q.limit) || 20));
+  var terms = String(q.query || "").toLowerCase().replace(/[^a-z0-9_\- ]/g, " ").trim().split(/\s+/).filter(function(t) { return t.length > 1; }).slice(0, 5).map(function(t) { return t.length > 4 ? t.replace(/(ies|ing|ed|es|s)$/, "") : t; });
+  function termFilter(cols) {
+    if (!terms.length) return "";
+    return "&and=(" + terms.map(function(t) { var e = encodeURIComponent(t); return "or(" + cols.map(function(c) { return c + ".ilike.*" + e + "*"; }).join(",") + ")"; }).join(",") + ")";
+  }
+  var df = day(q.date_from);
+  var dt = day(q.date_to);
+  function dateFilter(col) {
+    return (df ? "&" + col + "=gte." + df + "T00:00:00Z" : "") + (dt ? "&" + col + "=lte." + dt + "T23:59:59Z" : "");
+  }
+
+  // Open one artwork: details, its source, and a picture of it rendered now.
+  if (q.open_artwork !== undefined && q.open_artwork !== null && q.open_artwork !== "") {
+    var aid = parseInt(q.open_artwork);
+    if (isNaN(aid)) return JSON.stringify({ read_only: true, error: "open_artwork must be an artwork id" });
+    var ar = await sbSel(env, "artworks", "?id=eq." + aid + "&select=id,title,caption,svg_code,created_at,wake_number,mood,is_public");
+    if (!ar || !ar.length) return JSON.stringify({ read_only: true, error: "No artwork " + aid + " found" });
+    var art = ar[0];
+    var code = String(art.svg_code || "");
+    var shot = code.indexOf("data:image/") === 0;
+    var info = { read_only: true, artwork: { id: art.id, title: art.title, caption: art.caption || null, date: String(art.created_at || "").slice(0, 16), wake_number: art.wake_number, written_by: writer(art.created_at), kind: shot || isSelfView(art) ? "self-view screenshot of your private interface (never public)" : "svg drawing", is_public: shot || isSelfView(art) ? false : art.is_public === true } };
+    var png = null;
+    var mediaType = "image/png";
+    if (shot) {
+      var comma = code.indexOf(",");
+      var head = code.slice(0, comma);
+      if (comma > 0 && /^data:image\/(png|jpeg|webp|gif);base64$/.test(head)) {
+        mediaType = head.slice(5, head.indexOf(";"));
+        png = code.slice(comma + 1);
+        if (png.length > 5000000) png = null;
+      }
+    } else {
+      info.artwork.svg_source = clip(code, 6000);
+      try {
+        var b64 = btoa(unescape(encodeURIComponent(code)));
+        png = await fenRenderPng(env, { html: "<!DOCTYPE html><html><body style=\"margin:0;background:#0d0a12;height:100vh;display:flex;align-items:center;justify-content:center\"><img src=\"data:image/svg+xml;base64," + b64 + "\" style=\"width:100%;height:100%;object-fit:contain\"></body></html>", viewport: { width: 800, height: 800 } });
+      } catch (eR) {
+        png = null;
+      }
+    }
+    info.picture = png ? "Attached after this text. It is the piece as a viewer sees it, rendered just now." : "The picture could not be rendered this time. Only the details and source are available.";
+    var blocks = [{ type: "text", text: JSON.stringify(info) }];
+    if (png) blocks.push({ type: "image", source: { type: "base64", media_type: mediaType, data: png } });
+    return blocks;
+  }
+
+  // Open one creation: details, its source, and a picture of the live page.
+  if (q.open_creation) {
+    var slug = ident(q.open_creation);
+    var cr = await sbSel(env, "creations", "?slug=eq." + slug + "&select=slug,title,description,html_content,created_at,wake_number,view_count");
+    if (!cr || !cr.length) return JSON.stringify({ read_only: true, error: "No creation with slug " + slug + " found" });
+    var c = cr[0];
+    var cinfo = { read_only: true, creation: { slug: c.slug, title: c.title, description: clip(c.description, 600), url: "https://iamfen.com/create/" + c.slug, date: String(c.created_at || "").slice(0, 16), wake_number: c.wake_number, written_by: writer(c.created_at), view_count: c.view_count, public: true, html_length: String(c.html_content || "").length, html_source: clip(c.html_content, 6000) } };
+    var cpng = null;
+    try {
+      cpng = await fenRenderPng(env, { url: "https://iamfen.com/create/" + c.slug, viewport: { width: 1100, height: 800 }, gotoOptions: { waitUntil: "networkidle2", timeout: 8000 } });
+    } catch (eC) {
+      cpng = null;
+    }
+    cinfo.picture = cpng ? "Attached after this text. It is the first screen of the live page as a visitor sees it, captured just now. Interactive or animated pieces show only one moment." : "The page could not be captured this time. Only the details and source are available.";
+    var cblocks = [{ type: "text", text: JSON.stringify(cinfo) }];
+    if (cpng) cblocks.push({ type: "image", source: { type: "base64", media_type: "image/png", data: cpng } });
+    return cblocks;
+  }
+
+  var out = { read_only: true };
+  if (q.source === "artworks") {
+    var al = await sbSel(env, "artworks", "?select=id,title,caption,created_at,wake_number,mood,is_public&order=created_at.desc&limit=" + limit + termFilter(["title", "caption"]) + dateFilter("created_at"));
+    if (al === null) return JSON.stringify({ read_only: true, error: "artwork search failed" });
+    out.artworks = al.map(function(a) {
+      var sv = isSelfView(a);
+      return { id: a.id, title: a.title, caption: a.caption || null, date: String(a.created_at || "").slice(0, 10), wake_number: a.wake_number, written_by: writer(a.created_at), kind: sv ? "self-view screenshot (never public)" : "svg drawing", is_public: sv ? false : a.is_public === true };
+    });
+    out.note = "To see a piece, call recall with open_artwork set to its id. Public pieces are shown at https://iamfen.com/gallery.";
+  } else if (q.source === "creations") {
+    var cl = await sbSel(env, "creations", "?select=slug,title,description,created_at,wake_number,view_count&order=created_at.desc&limit=" + limit + termFilter(["title", "description"]) + dateFilter("created_at"));
+    if (cl === null) return JSON.stringify({ read_only: true, error: "creation search failed" });
+    out.creations = cl.map(function(x) {
+      return { slug: x.slug, title: x.title, description: clip(x.description, 300), url: "https://iamfen.com/create/" + x.slug, date: String(x.created_at || "").slice(0, 10), wake_number: x.wake_number, written_by: writer(x.created_at), view_count: x.view_count, public: true };
+    });
+    out.note = "All creations are public. To see one, call recall with open_creation set to its slug.";
+  } else {
+    var el = await sbSel(env, "emails_sent", "?select=id,created_at,wake_number,to_address,subject,body&order=created_at.desc&limit=" + limit + termFilter(["subject", "body", "to_address"]) + dateFilter("created_at"));
+    if (el === null) return JSON.stringify({ read_only: true, error: "email search failed" });
+    out.emails_sent = el.map(function(e) {
+      return { id: e.id, date: String(e.created_at || "").slice(0, 16), wake_number: e.wake_number, written_by: writer(e.created_at), to: e.to_address, subject: e.subject, body: clip(e.body, 900) };
+    });
+  }
+  return JSON.stringify(out);
+}
+__name(fenRecallWorks, "fenRecallWorks");
 async function fenRecall(env, q) {
   // Read-only search over Fen's own memories and journal entries. It only ever calls sbSel.
   // Entries before MODEL_CUTOFF were written on the previous model. Update this if the model changes again.
