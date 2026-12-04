@@ -1768,6 +1768,10 @@ var worker_default = {
     }, "J");
     var isSameOrigin = (request.headers.get("origin") || "").indexOf("fen-worker.fenfrost.workers.dev") >= 0 || (request.headers.get("referer") || "").indexOf("fen-worker.fenfrost.workers.dev") >= 0;
     var needsAuth = url.pathname.startsWith("/self/") && request.method !== "GET";
+    if (request.method !== "GET" && url.pathname !== "/chat") {
+      if (FEN_EVENT_CTX.channel === "system") FEN_EVENT_CTX = { channel: "http", wake_number: null, session_id: null };
+      ctx.waitUntil(new Promise(function(res) { setTimeout(res, 8000); }).then(function() { return flushEvents(env); }));
+    }
     if (needsAuth && !isSameOrigin) {
       var authToken = env.WORKER_AUTH_TOKEN;
       if (!authToken) {
