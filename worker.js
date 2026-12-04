@@ -600,7 +600,7 @@ async function fenRecall(env, q) {
   // Read-only search over Fen's own memories and journal entries. It only ever calls sbSel.
   // Entries before MODEL_CUTOFF were written on the previous model. Update this if the model changes again.
   var MODEL_CUTOFF = "2026-12-01";
-  q = q || {}; if ((q.open_artwork !== undefined && q.open_artwork !== null && q.open_artwork !== "") || q.open_creation || q.source === "artworks" || q.source === "creations" || q.source === "emails") return await fenRecallWorks(env, q);
+  q = q || {}; if ((q.open_artwork !== undefined && q.open_artwork !== null && q.open_artwork !== "") || q.open_creation || q.source === "artworks" || q.source === "creations" || q.source === "emails" || q.source === "events" || (q.open_event !== undefined && q.open_event !== null && q.open_event !== "")) return await fenRecallWorks(env, q);
   function writer(ts) {
     return ts && String(ts).slice(0, 10) < MODEL_CUTOFF ? "claude-sonnet-4 (previous model, before the June to December 2026 gap)" : "claude-sonnet-5-5 (current model)";
   }
