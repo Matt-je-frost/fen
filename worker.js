@@ -522,6 +522,7 @@ async function fenPreviewArt(env, q) {
     png = null;
     fenRenderPng.lastError = fenRenderPng.lastError || String(eR && eR.message || eR);
   }
+  if (!png && count !== null) { try { await env.FEN_STATE.put("preview-count", JSON.stringify({ date: new Date().toISOString().slice(0, 10), n: count - 1 })); } catch (eD) {} info.preview_count = "not counted, because no picture came back (" + (count - 1) + " received today)"; }
   info.picture = png ? "Attached after this text. It is the draft as a viewer would see it, on the gallery background. If the picture shows a sentence saying the SVG could not be drawn, the text is malformed." : "The picture could not be rendered this time (" + (fenRenderPng.lastError || "no detail available") + "). That is a fault in the rendering step and says nothing about the drawing. Try the same draft again.";
   var blocks = [{ type: "text", text: JSON.stringify(info) }];
   if (png) blocks.push({ type: "image", source: { type: "base64", media_type: "image/png", data: png } });
