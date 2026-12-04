@@ -1644,7 +1644,7 @@ var worker_default = {
             await sbPatch(env, data.table, data.params || "", data.data);
             apiResult = { success: true, action: "updated " + data.table };
           } else if (endpoint === "/self/art" && method === "POST") {
-            var chatArtR = await sbIns(env, "artworks", { title: data.title || "Untitled", svg_code: data.svg, mood: null, warmth: null });
+            var chatArtR = await sbIns(env, "artworks", { title: data.title || "Untitled", svg_code: data.svg, caption: data.caption || null, is_public: data.is_public === true, mood: null, warmth: null });
             if (chatArtR && !chatArtR.error) {
               await env.FEN_STATE.put("last-artwork", data.svg);
               apiResult = { success: true, action: "artwork saved: " + (data.title || "Untitled"), svg: data.svg };
