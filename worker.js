@@ -2047,6 +2047,9 @@ var worker_default = {
         allMsgs.push({ role: "assistant", content: cleanReply });
         await fetch(CONFIG.supabaseUrl + "/rest/v1/chat_sessions?on_conflict=session_id", { method: "POST", headers: { "Content-Type": "application/json", "apikey": env.SUPABASE_KEY, "Authorization": "Bearer " + env.SUPABASE_KEY, "Prefer": "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ session_id: body.sessionId, messages: JSON.stringify(allMsgs), updated_at: (/* @__PURE__ */ new Date()).toISOString() }) });
       }
+      logEvent("chat_out", cleanReply ? "reply sent in chat" : "an empty reply was sent in chat", { text: cleanReply, calls_issued: apiCalls.length, stop_reason: chatResult.stop_reason || null }, cleanReply ? true : false);
+      await flushEvents(env);
+      FEN_EVENT_CTX = { channel: "system", wake_number: null, session_id: null };
       return J({ reply: cleanReply, apiCalls });
     }
     if (url.pathname === "/self/read") {
