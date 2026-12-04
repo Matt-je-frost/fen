@@ -746,7 +746,7 @@ async function fenWake(env, wakeIntention) {
       if (emR.error) writeErrors.push("email: " + emR.error);
     }
     if (p.svgArt && p.svgArt.svg) {
-      var artR = await sbIns(env, "artworks", { wake_number: wn, title: p.svgArt.title || "Untitled", svg_code: p.svgArt.svg, mood: p.stateUpdate && p.stateUpdate.key === "mood" ? p.stateUpdate.value : null, warmth: null });
+      var artR = await sbIns(env, "artworks", { wake_number: wn, title: p.svgArt.title || "Untitled", svg_code: p.svgArt.svg, caption: p.svgArt.caption || null, is_public: p.svgArt.isPublic === true, mood: p.stateUpdate && p.stateUpdate.key === "mood" ? p.stateUpdate.value : null, warmth: null });
       if (artR && artR.error) writeErrors.push("artwork: " + artR.error);
       else await env.FEN_STATE.put("last-artwork", p.svgArt.svg);
     }
