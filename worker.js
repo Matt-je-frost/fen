@@ -98,8 +98,10 @@ async function sbUpsert(env, t, d) {
   });
   if (!r.ok) {
     var txt = await r.text();
+    logEvent("write_failed", "upsert into " + t + " failed (HTTP " + r.status + ")" + evTitle(d), { table: t, row: t === "fen_config" ? "[not copied]" : d, error: txt.slice(0, 500) }, false, t);
     return { error: txt, status: r.status };
   }
+  logEvent("changed", "set " + t + evTitle(d), { table: t, row: t === "fen_config" ? "[not copied]" : d }, true, t);
   return { ok: true };
 }
 __name(sbUpsert, "sbUpsert");
