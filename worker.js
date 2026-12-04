@@ -1914,6 +1914,7 @@ var worker_default = {
             var titleM = svgSrc.match(/"title"\s*:\s*"([^"]*)"/);
             data = { svg: svgSrc.slice(svIdx, svEndIdx + 6), title: titleM ? titleM[1] : "Untitled" };
           } else {
+            logEvent("api_call", method + " " + endpoint + " - not carried out: the call text could not be read", { error: pe.message, call_text_start: match[0].slice(0, 300) }, false);
             apiCalls.push({ call: match[0], error: "JSON parse failed: " + pe.message });
             continue;
           }
