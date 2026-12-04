@@ -82,8 +82,10 @@ async function sbPatch(env, t, p, d) {
   });
   if (!r.ok) {
     var txt = await r.text();
+    logEvent("write_failed", "update of " + t + " failed (HTTP " + r.status + ")", { table: t, where: p || "", changes: t === "fen_config" ? "[not copied]" : d, error: txt.slice(0, 500) }, false, t);
     return { error: txt, status: r.status };
   }
+  logEvent("changed", "updated " + t + " where " + String(p || "(all rows)").slice(0, 120), { table: t, where: p || "", changes: t === "fen_config" ? "[not copied]" : d }, true, t);
   return { ok: true };
 }
 __name(sbPatch, "sbPatch");
