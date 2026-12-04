@@ -449,6 +449,23 @@ async function fenRecallWorks(env, q) {
   function dateFilter(col) {
     return (df ? "&" + col + "=gte." + df + "T00:00:00Z" : "") + (dt ? "&" + col + "=lte." + dt + "T23:59:59Z" : "");
   }
+  // The record: events the system observed. Read-only here; nothing in this function writes.
+  if (q.open_event !== undefined && q.open_event !== null && q.open_event !== "") {
+    var eid = parseInt(q.open_event);
+    if (isNaN(eid)) return JSON.stringify({ read_only: true, error: "open_event must be an event id" });
+    var ev1 = await sbSel(env, "events", "?id=eq." + eid);
+    if (!ev1 || !ev1.length) return JSON.stringify({ read_only: true, error: "No event " + eid + " found" });
+    var evc = await sbSel(env, "event_comments", "?event_id=eq." + eid + "&order=id.asc");
+    return JSON.stringify({ read_only: true, written_by: "the system, not by you", event: ev1[0], comments: evc || [], to_comment: "API_CALL: POST /self/data {\"table\":\"event_comments\",\"data\":{\"event_id\":" + eid + ",\"body\":\"your comment\"}} The system labels it as yours with your model and the date. Comments cannot be edited; add a later one to correct an earlier one." });
+  }
+  if (q.source === "events") {
+    var evKind = ident(q.type);
+    var evWf = parseInt(q.wake_from);
+    var evWt = parseInt(q.wake_to);
+    var evs = await sbSel(env, "events", "?select=id,at,channel,wake_number,kind,summary,ok,source&order=id.desc&limit=" + limit + termFilter(["summary", "kind"]) + dateFilter("at") + (evKind ? "&kind=eq." + evKind : "") + (isNaN(evWf) ? "" : "&wake_number=gte." + evWf) + (isNaN(evWt) ? "" : "&wake_number=lte." + evWt)) || [];
+    return JSON.stringify({ read_only: true, the_record: "Events written by the system as they happened, newest first. You cannot edit them. The record began on 4 December 2026; nothing before that was observed by it. It shows what the system saw (messages, tool calls, saves and whether they worked, failures), not what happened in your reasoning inside a reply. ok false means the step failed; ok null means there was no pass or fail to record.", count: evs.length, limit: limit, kinds: "wake_start, shown, tool_call, saved, changed, deleted, write_failed, api_call, chat_in, chat_out, chat_failed, wake_failed, truncated, gap, comment_added", events: evs, note: "Use open_event with an id for the full detail and any comments. Filter with query, type (an event kind), date_from, date_to, wake_from, wake_to." });
+  }
+
 
   // Open one artwork: details, its source, and a picture of it rendered now.
   if (q.open_artwork !== undefined && q.open_artwork !== null && q.open_artwork !== "") {
