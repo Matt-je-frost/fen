@@ -1869,7 +1869,7 @@ var worker_default = {
       try {
         var ab = await request.json();
         if (!ab.svg) return J({ error: "svg required" }, 400);
-        var artResult = await sbIns(env, "artworks", { title: ab.title || "Untitled", svg_code: ab.svg, mood: null, warmth: null });
+        var artResult = await sbIns(env, "artworks", { title: ab.title || "Untitled", svg_code: ab.svg, caption: ab.caption || null, is_public: ab.is_public === true, mood: null, warmth: null });
         if (artResult && artResult.error) return J({ error: artResult.error }, 500);
         await env.FEN_STATE.put("last-artwork", ab.svg);
         return J({ ok: true, message: "Artwork saved" });
