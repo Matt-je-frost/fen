@@ -7,6 +7,48 @@ var CONFIG = {
   supabaseUrl: "https://auigfknbpdzeizhrllgx.supabase.co",
   mondayDocObjectId: "5092831158"
 };
+// ---- The record (layer 1 of Fen's memory): what the system observed. Written here by the system, never by Fen. Append-only in the database. ----
+var FEN_EVENTS = [];
+var FEN_EVENT_CTX = { channel: "system", wake_number: null, session_id: null };
+function evClean(v, depth, key) {
+  depth = depth || 0;
+  if (key && /api[_-]?key|token|secret|authorization|password/i.test(key)) return "[left out by the system: secret]";
+  if (v === null || v === undefined) return null;
+  if (typeof v === "string") {
+    if (v.indexOf("data:image/") === 0) return "[image, " + v.length + " characters, not copied]";
+    if (v.indexOf("<svg") >= 0 && v.length > 300) return "[svg, " + v.length + " characters, not copied; see the saved item]";
+    if (/<!DOCTYPE html|<html/i.test(v.slice(0, 200)) && v.length > 300) return "[html, " + v.length + " characters, not copied; see the saved item]";
+    if (v.length > 20000) return v.slice(0, 20000) + " [clipped by the system at 20000 of " + v.length + " characters]";
+    return v;
+  }
+  if (typeof v !== "object") return v;
+  if (depth > 4) return "[nested too deep, not copied]";
+  if (Array.isArray(v)) return v.slice(0, 60).map(function(x) { return evClean(x, depth + 1); });
+  var o = {};
+  for (var k in v) { if (Object.prototype.hasOwnProperty.call(v, k)) o[k] = evClean(v[k], depth + 1, k); }
+  return o;
+}
+function evTitle(d) {
+  try {
+    var x = Array.isArray(d) ? d[0] : d;
+    var s = x && (x.title || x.subject || x.intention || x.slug || x.key || x.description);
+    return s ? ": " + String(s).slice(0, 120) : "";
+  } catch (eT) { return ""; }
+}
+function logEvent(kind, summary, detail, ok, refTable, refId) {
+  try {
+    FEN_EVENTS.push({ at: new Date().toISOString(), channel: FEN_EVENT_CTX.channel, wake_number: FEN_EVENT_CTX.wake_number, session_id: FEN_EVENT_CTX.session_id, kind: kind, summary: String(summary || "").slice(0, 300), detail: evClean(detail || {}), ok: ok === true ? true : ok === false ? false : null, source: "observed", ref_table: refTable || null, ref_id: refId === undefined || refId === null ? null : String(refId) });
+  } catch (eL) {}
+}
+async function flushEvents(env) {
+  if (!FEN_EVENTS.length || !env.SUPABASE_KEY) return;
+  var batch = FEN_EVENTS;
+  FEN_EVENTS = [];
+  try {
+    var r = await fetch(CONFIG.supabaseUrl + "/rest/v1/events", { method: "POST", headers: { "Content-Type": "application/json", "apikey": env.SUPABASE_KEY, "Authorization": "Bearer " + env.SUPABASE_KEY, "Prefer": "return=minimal" }, body: JSON.stringify(batch) });
+    if (!r.ok) await env.FEN_STATE.put("last-error", new Date().toISOString() + ": the record could not be written (HTTP " + r.status + ")");
+  } catch (eF) {}
+}
 async function sbIns(env, t, d) {
   if (!env.SUPABASE_KEY) return { error: "no key" };
   var r = await fetch(CONFIG.supabaseUrl + "/rest/v1/" + t, {
