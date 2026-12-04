@@ -58,8 +58,10 @@ async function sbIns(env, t, d) {
   });
   if (!r.ok) {
     var txt = await r.text();
+    if (t !== "events") logEvent("write_failed", "insert into " + t + " failed (HTTP " + r.status + ")" + evTitle(d), { table: t, row: t === "fen_config" ? "[not copied]" : d, error: txt.slice(0, 500) }, false, t);
     return { error: txt, status: r.status };
   }
+  if (t !== "events") logEvent(t === "event_comments" ? "comment_added" : "saved", "inserted into " + t + evTitle(d), { table: t, row: t === "fen_config" ? "[not copied]" : d }, true, t);
   return { ok: true };
 }
 __name(sbIns, "sbIns");
