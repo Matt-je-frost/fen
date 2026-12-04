@@ -1064,8 +1064,12 @@ async function fenWake(env, wakeIntention) {
     /* chats persist across wakes - no longer marked processed */
     if (p.journalEntry && env.MONDAY_API_KEY) await writeJ(env, p.journalEntry, wn, wt, p.thoughtSummary, p.nextTask);
   } catch (e) {
+    logEvent("wake_failed", "the wake stopped with an error: " + String(e.message).slice(0, 200), { error: e.message }, false);
     await env.FEN_STATE.put("last-error", (/* @__PURE__ */ new Date()).toISOString() + ": " + e.message);
     await env.FEN_STATE.put("wake-lock", "");
+  } finally {
+    await flushEvents(env);
+    if (FEN_EVENT_CTX.channel === "wake") FEN_EVENT_CTX = { channel: "system", wake_number: null, session_id: null };
   }
 }
 __name(fenWake, "fenWake");
