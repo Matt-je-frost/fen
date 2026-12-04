@@ -2018,6 +2018,7 @@ var worker_default = {
             ctx.waitUntil(fenWake(env));
             apiResult = { success: true, action: "wake triggered" };
           }
+          logEvent("api_call", method + " " + endpoint + (apiResult ? " - " + String(apiResult.action || "").slice(0, 160) : " - not a recognised call, nothing was done"), { sent: data, result: apiResult ? { success: apiResult.success, action: apiResult.action } : null }, apiResult ? apiResult.success === true : false);
           apiCalls.push({ call: match[0], result: apiResult });
         } catch (e) {
           apiCalls.push({ call: match[0], error: e.message });
