@@ -426,7 +426,7 @@ async function fenRecallWorks(env, q) {
         png = null;
       }
     }
-    info.picture = png ? "Attached after this text. It is the piece as a viewer sees it, rendered just now." : "The picture could not be rendered this time. Only the details and source are available.";
+    info.picture = png ? "Attached after this text. It is the piece as a viewer sees it, rendered just now." : "The picture could not be rendered this time (" + (fenRenderPng.lastError || "no detail available") + "). That is a fault in the rendering step and says nothing about the piece itself. Only the details and source are available.";
     var blocks = [{ type: "text", text: JSON.stringify(info) }];
     if (png) blocks.push({ type: "image", source: { type: "base64", media_type: mediaType, data: png } });
     return blocks;
