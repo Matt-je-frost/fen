@@ -754,7 +754,7 @@ async function callAnthropicWithTools(env, system, messages, maxTokens) {
       else if (blk.type === "tool_use" && (blk.name === "fetch_url" || blk.name === "recall" || blk.name === "preview_art")) fetchUses.push(blk);
     }
     if (fetchUses.length === 0 || data.stop_reason === "end_turn") {
-      return { error: null, text: textParts.join(""), content: data.content };
+      return { error: null, text: textParts.join(""), content: data.content, stop_reason: data.stop_reason };
     }
     var toolResults = [];
     for (var j = 0; j < fetchUses.length; j++) {
