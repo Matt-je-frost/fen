@@ -838,7 +838,8 @@ async function fenWake(env, wakeIntention) {
     var recentEmails = await sbSel(env, "emails_sent", "?order=created_at.desc&limit=10&select=to_address,subject,created_at");
     var receivedEmails = await sbSel(env, "emails_received", "?order=created_at.desc&limit=10&select=from_address,subject,body,created_at,read");
     var bc = await sbSel(env, "code_drafts", "?status=eq.deployed&order=created_at.desc&limit=10&select=description");
-    var memories = await sbSel(env, "memories", "?active=eq.true&order=importance.desc,created_at.desc&limit=30&select=type,title,content,thread_id,wake_number");
+    var memories = await sbSel(env, "memories", "?active=eq.true&order=importance.desc,created_at.desc&limit=30&select=id,type,title,content,thread_id,wake_number");
+    logEvent("shown", "shown " + (memories || []).length + " memories at the start of the wake", { memory_ids: (memories || []).map(function(m) { return m.id; }), rule: "active memories, by importance then recency, limit 30" });
     var fenSt = await sbSel(env, "fen_state", "?select=key,value");
     var cl = bc && bc.length ? bc.map(function(c2) {
       return "- " + c2.description;
