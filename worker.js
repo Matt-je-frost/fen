@@ -962,6 +962,7 @@ async function fenWake(env, wakeIntention) {
       await env.FEN_STATE.put("wake-lock", "");
       return;
     }
+    if (wakeResult.stop_reason === "max_tokens") logEvent("truncated", "the wake reply was cut off at the length limit", { limit_tokens: 8000 }, false);
     var raw = wakeResult.text || "";
     var p;
     try {
