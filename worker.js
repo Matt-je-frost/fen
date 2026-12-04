@@ -300,7 +300,7 @@ async function checkDeploy(env) {
     }
     var r = await fetch(CONFIG.supabaseUrl + "/functions/v1/patch-and-commit", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "x-deploy-key": env.DEPLOY_KEY || "" },
       body: JSON.stringify({ patches: [{ find: patchData.find, replace: patchData.replace }], message: "Fen self-patch: " + (draft.description || "update") })
     });
     var result = await r.json();
@@ -1565,7 +1565,7 @@ var worker_default = {
           } else if (endpoint === "/self/patch" && method === "POST") {
             var patchR = await fetch(CONFIG.supabaseUrl + "/functions/v1/patch-and-commit", {
               method: "POST",
-              headers: { "Content-Type": "application/json" },
+              headers: { "Content-Type": "application/json", "x-deploy-key": env.DEPLOY_KEY || "" },
               body: JSON.stringify({ patches: [{ find: data.find, replace: data.replace }], message: "Fen chat-patch: " + (data.description || "update") })
             });
             var patchResult = await patchR.json();
@@ -1750,7 +1750,7 @@ var worker_default = {
         if (!pb.find || !pb.replace) return J({ error: "find and replace required" }, 400);
         var r = await fetch(CONFIG.supabaseUrl + "/functions/v1/patch-and-commit", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", "x-deploy-key": env.DEPLOY_KEY || "" },
           body: JSON.stringify({ patches: [{ find: pb.find, replace: pb.replace }], message: "Fen patch: " + (pb.description || "update") })
         });
         var result = await r.json();
