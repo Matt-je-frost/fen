@@ -1672,7 +1672,7 @@ var worker_default = {
               if (emR.ok) { emailData = await emR.json(); emailData._confirmed = true; }
             }
           }
-          await sbIns(env, "emails_received", {
+          if (!emailData._confirmed) { await env.FEN_STATE.put("last-error", new Date().toISOString() + " inbound email dropped: not confirmed by Resend"); return J({ ok: true, note: "ignored: not confirmed by Resend" }); } await sbIns(env, "emails_received", {
             from_address: emailData.from || event.data.from || "unknown",
             to_address: emailData.to || event.data.to || "fen@iamfen.com",
             subject: emailData.subject || event.data.subject || "(no subject)",
