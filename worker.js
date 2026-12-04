@@ -554,6 +554,18 @@ async function fenRecall(env, q) {
   var source = q.source === "memories" || q.source === "journals" ? q.source : "both";
   var out = { read_only: true };
 
+  // Open one memory in full.
+  if (q.open_memory !== undefined && q.open_memory !== null && q.open_memory !== "") {
+    var omid = parseInt(q.open_memory);
+    if (isNaN(omid)) return JSON.stringify({ read_only: true, error: "open_memory must be a memory id" });
+    var mem1 = await sbSel(env, "memories", "?id=eq." + omid + "&select=id,wake_number,created_at,type,title,content,importance,active,thread_id");
+    if (!mem1 || !mem1.length) return JSON.stringify({ read_only: true, error: "No memory " + omid + " found" });
+    var m1 = mem1[0];
+    m1.written_by = writer(m1.created_at);
+    m1.content_characters = String(m1.content || "").length;
+    return JSON.stringify({ read_only: true, memory: m1 });
+  }
+
   // Open one journal entry in full.
   if (q.open_wake !== undefined && q.open_wake !== null && q.open_wake !== "") {
     var ow = parseInt(q.open_wake);
