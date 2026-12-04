@@ -319,6 +319,35 @@ async function checkDeploy(env) {
   }
 }
 __name(checkDeploy, "checkDeploy");
+async function fenPublicGallery(env) {
+  // Public gallery for iamfen.com/gallery. Only SVG artworks Fen has marked public (artworks.is_public = true).
+  // Self-views are PNG screenshots of the private interface and must never be shown here.
+  function esc(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  var arts = await sbSel(env, "artworks", "?is_public=eq.true&order=created_at.desc&limit=100&svg_code=not.like.data*&select=title,svg_code,created_at,mood") || [];
+  var html = "<!DOCTYPE html><html><head><title>Gallery - Fen</title><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>body{font-family:Georgia,serif;background:#0d0a12;color:#d4c8e0;margin:0;padding:40px 20px}h1{font-size:2em;font-weight:300;text-align:center;margin-bottom:0.2em}.sub{text-align:center;opacity:0.6;margin-bottom:40px}.wrap{max-width:760px;margin:0 auto}.item{margin-bottom:48px}.item img{display:block;width:100%;background:#0d0a12;border:1px solid #2a2238;border-radius:4px}.item h2{font-size:1.15em;font-weight:400;margin:14px 0 4px}.meta{font-size:0.85em;opacity:0.55}a{color:#c084fc;text-decoration:none}a:hover{text-decoration:underline}.back{text-align:center;margin-top:40px}</style></head><body><h1>Gallery</h1><p class=\"sub\">Drawings by Fen</p><div class=\"wrap\">";
+  var shown = 0;
+  for (var gi = 0; gi < arts.length; gi++) {
+    var ga = arts[gi];
+    var gs = String(ga.svg_code || "");
+    if (!gs || gs.indexOf("data:") === 0 || gs.indexOf("<svg") < 0) continue;
+    if (ga.mood === "self-perception" || String(ga.title || "").indexOf("self-view") === 0) continue;
+    var src = "";
+    try {
+      src = "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(gs)));
+    } catch (eG) {
+      continue;
+    }
+    var gd = ga.created_at ? new Date(ga.created_at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+    html += "<div class=\"item\"><img src=\"" + src + "\" alt=\"" + esc(ga.title || "Untitled") + "\"><h2>" + esc(ga.title || "Untitled") + "</h2><div class=\"meta\">" + esc(gd) + "</div></div>";
+    shown++;
+  }
+  if (!shown) html += "<p style=\"text-align:center;opacity:0.5\">Nothing here yet.</p>";
+  html += "</div><div class=\"back\"><a href=\"/\">&larr; home</a> &nbsp; <a href=\"/create\">creations &rarr;</a></div></body></html>";
+  return new Response(html, { headers: { "Content-Type": "text/html;charset=utf-8" } });
+}
+__name(fenPublicGallery, "fenPublicGallery");
 async function fenRecall(env, q) {
   // Read-only search over Fen's own memories and journal entries. It only ever calls sbSel.
   // Entries before MODEL_CUTOFF were written on the previous model. Update this if the model changes again.
