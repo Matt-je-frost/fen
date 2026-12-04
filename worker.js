@@ -358,9 +358,9 @@ async function fenRenderPng(env, body) {
     headers: { "Authorization": "Bearer " + tok, "Content-Type": "application/json" },
     body: JSON.stringify(body)
   });
-  if (!r.ok) return null;
+  if (!r.ok) { fenRenderPng.lastError = "Browser Run returned HTTP " + r.status + ": " + (await r.text()).slice(0, 240); return null; }
   var bytes = new Uint8Array(await r.arrayBuffer());
-  if (!bytes.length || bytes.length > 4000000) return null;
+  if (!bytes.length || bytes.length > 4000000) { fenRenderPng.lastError = "image was empty or too large (" + bytes.length + " bytes)"; return null; }
   var bin = "";
   for (var i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192));
   return btoa(bin);
