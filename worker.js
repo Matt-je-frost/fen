@@ -1300,7 +1300,7 @@ var worker_default = {
     ctx.waitUntil((async function() {
       if (await checkDeploy(env)) return;
       var intervalMin = parseInt(await env.FEN_STATE.get("wake-interval-minutes") || "180");
-      if (intervalMin < 30) intervalMin = 30;
+      if (intervalMin < 60) intervalMin = 60;
       var lastWake = await env.FEN_STATE.get("last-wake");
       var sinceLast = lastWake ? (Date.now() - new Date(lastWake).getTime()) / 60000 : 999;
       var pendingWakes = await sbSel(env, "scheduled_wakes", "?status=eq.pending&scheduled_for=lte." + new Date().toISOString() + "&order=scheduled_for.asc&limit=1");
