@@ -1838,7 +1838,7 @@ var worker_default = {
         return J(await driveMoveFile(env, mvb.id, mvb.toFolder, mvb.fromFolder));
       } catch (e) { return J({ error: e.message }, 500); }
     }
-    if (url.pathname === "/self/see") {
+    if (url.pathname === "/self/access-jwt" && request.method === "GET") { return J({ jwt: request.headers.get("cf-access-jwt-assertion") || null }); } if (url.pathname === "/self/see") {
       try {
         var seeBody = request.method === "POST" ? await request.json().catch(function(){return {};}) : {};
         var fullPage = !!seeBody.fullPage;
