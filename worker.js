@@ -439,7 +439,7 @@ async function callAnthropicWithTools(env, system, messages, maxTokens) {
     { name: "fetch_url", description: "Fetch the full text of a web page URL. Use to read articles or pages found via web search.", input_schema: { type: "object", properties: { url: { type: "string", description: "The full URL to fetch" } }, required: ["url"] } }
   ];
   var curMsgs = messages.slice();
-  for (var loop = 0; loop < 4; loop++) {
+  for (var loop = 0; loop < 8; loop++) {
     var resp = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-api-key": env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01" },
