@@ -477,6 +477,54 @@ async function fenRecallWorks(env, q) {
   return JSON.stringify(out);
 }
 __name(fenRecallWorks, "fenRecallWorks");
+async function fenPreviewArt(env, q) {
+  // Draft preview: renders an SVG that Fen sends and returns the picture. It never writes to the artworks table.
+  q = q || {};
+  var code = String(q.svg || "").trim();
+  var info = { preview_only: true, saved: false, note: "Nothing was saved and no artwork row was created. To keep a piece, save it the usual way once you are happy with it." };
+  info.received = { characters: code.length, starts_with: code.slice(0, 120), ends_with: code.slice(-60) };
+  info.renderer = "A headless Chrome browser shows the piece as an image, the same way your gallery does. Standard SVG works: shapes, paths, gradients, filters, masks, clip paths and text. Limits: you get one still frame, so animation does not show; scripts do not run; outside images and web fonts do not load.";
+  var stop = [];
+  var warn = [];
+  if (!code) stop.push("no svg was sent");
+  else {
+    if (!/^<svg[\s>]/i.test(code)) stop.push("the text does not start with <svg");
+    if (code.length > 60000) stop.push("the text is longer than 60,000 characters");
+    if (!/<\/svg>$/i.test(code)) warn.push("the text does not end with </svg>, so it may have been cut off");
+    if (!/xmlns=/.test(code.slice(0, code.indexOf(">") + 1))) warn.push("the opening <svg> tag has no xmlns attribute; shown as an image, an SVG does not draw without xmlns=\"http://www.w3.org/2000/svg\"");
+    if (/<animate|<set[\s>]|@keyframes/i.test(code)) warn.push("this piece has animation; the picture is a single still frame, so motion cannot be judged from it");
+  }
+  if (warn.length) info.warnings = warn;
+  if (stop.length) {
+    info.picture = "Not rendered: " + stop.join("; ") + ". This is a problem with the text that arrived, not a verdict on the drawing.";
+    return JSON.stringify(info);
+  }
+  var count = 1;
+  try {
+    var today = new Date().toISOString().slice(0, 10);
+    var raw = await env.FEN_STATE.get("preview-count");
+    var pc = raw ? JSON.parse(raw) : null;
+    if (pc && pc.date === today) count = (pc.n || 0) + 1;
+    await env.FEN_STATE.put("preview-count", JSON.stringify({ date: today, n: count }));
+  } catch (eC) {
+    count = null;
+  }
+  info.preview_count = count === null ? "count unavailable" : "preview " + count + " today (a count for your own pacing; there is no limit)";
+  var png = null;
+  try {
+    var b64 = btoa(unescape(encodeURIComponent(code)));
+    var failNote = "This SVG could not be drawn. The text is probably malformed: an unclosed tag, a stray character, or a missing xmlns.";
+    png = await fenRenderPng(env, { html: "<!DOCTYPE html><html><body style=\"margin:0;background:#0d0a12;height:100vh;display:flex;align-items:center;justify-content:center;color:#ffffff;font:28px sans-serif;text-align:center\"><img src=\"data:image/svg+xml;base64," + b64 + "\" style=\"width:100%;height:100%;object-fit:contain\" onerror=\"this.outerHTML='<p style=&quot;padding:60px&quot;>" + failNote + "</p>'\"></body></html>", viewport: { width: 800, height: 800 } });
+  } catch (eR) {
+    png = null;
+    fenRenderPng.lastError = fenRenderPng.lastError || String(eR && eR.message || eR);
+  }
+  info.picture = png ? "Attached after this text. It is the draft as a viewer would see it, on the gallery background. If the picture shows a sentence saying the SVG could not be drawn, the text is malformed." : "The picture could not be rendered this time (" + (fenRenderPng.lastError || "no detail available") + "). That is a fault in the rendering step and says nothing about the drawing. Try the same draft again.";
+  var blocks = [{ type: "text", text: JSON.stringify(info) }];
+  if (png) blocks.push({ type: "image", source: { type: "base64", media_type: "image/png", data: png } });
+  return blocks;
+}
+__name(fenPreviewArt, "fenPreviewArt");
 async function fenRecall(env, q) {
   // Read-only search over Fen's own memories and journal entries. It only ever calls sbSel.
   // Entries before MODEL_CUTOFF were written on the previous model. Update this if the model changes again.
