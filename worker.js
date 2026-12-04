@@ -1851,7 +1851,7 @@ var worker_default = {
           if (seeCfg) seeCfg.forEach(function(r){ if(r.key==="cloudflare_account_id") seeAcc=seeAcc||r.value; if(r.key==="cloudflare_api_token") seeTok=seeTok||r.value; });
         }
         if (!seeAcc || !seeTok) return J({ error: "missing cloudflare credentials" }, 500);
-        var brResp = await fetch("https://api.cloudflare.com/client/v4/accounts/" + seeAcc + "/browser-rendering/screenshot", {
+        var seeCookies = []; try { var ckR = await fetch(CONFIG.supabaseUrl + "/functions/v1/access-cookie", { method: "POST", headers: { "Content-Type": "application/json", "x-deploy-key": env.DEPLOY_KEY || "" }, body: "{}" }); var ckD = await ckR.json(); if (ckD && ckD.cookie) seeCookies = [{ name: "CF_Authorization", value: ckD.cookie, domain: "fen-worker.fenfrost.workers.dev", path: "/" }]; } catch (eCk) {} var brResp = await fetch("https://api.cloudflare.com/client/v4/accounts/" + seeAcc + "/browser-rendering/screenshot", {
           method: "POST",
           headers: { "Authorization": "Bearer " + seeTok, "Content-Type": "application/json" },
           body: JSON.stringify({ url: "https://fen-worker.fenfrost.workers.dev/", viewport: { width: vpW, height: vpH }, screenshotOptions: { fullPage: fullPage }, gotoOptions: { waitUntil: "networkidle2", timeout: 8000 } })
