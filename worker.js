@@ -579,6 +579,31 @@ async function fenRecall(env, q) {
     return JSON.stringify({ read_only: true, wake: o, memories_saved_with_this_wake_number: om || [] });
   }
 
+  // Read a run of journal entries in full, in one database call.
+  if (q.full_entries === true || q.full_entries === "true") {
+    var ff = parseInt(q.wake_from);
+    var ft = parseInt(q.wake_to);
+    if (isNaN(ff)) return JSON.stringify({ read_only: true, error: "full_entries needs wake_from set to a wake number" });
+    if (isNaN(ft) || ft < ff || ft > ff + 19) ft = ff + 19;
+    var fr = await sbSel(env, "wakes", "?wake_number=gte." + ff + "&wake_number=lte." + ft + "&order=wake_number.asc&select=wake_number,woke_at,chosen_mode,thought_summary,journal_entry,next_task") || [];
+    var fUsed = 0;
+    var fOut = [];
+    var fStop = null;
+    for (var fi = 0; fi < fr.length; fi++) {
+      var fe = fr[fi];
+      var fj = String(fe.journal_entry || "");
+      if (fOut.length && fUsed + fj.length > 60000) { fStop = fe.wake_number; break; }
+      fUsed += fj.length;
+      fOut.push({ wake_number: fe.wake_number, date: String(fe.woke_at || "").slice(0, 16), written_by: writer(fe.woke_at), mode: fe.chosen_mode, summary: fe.thought_summary, journal_entry: fj, next_task: fe.next_task });
+    }
+    var fLast = fStop === null ? ft : fStop - 1;
+    var fHave = {};
+    for (var fk = 0; fk < fOut.length; fk++) fHave[fOut[fk].wake_number] = true;
+    var fMissing = [];
+    for (var fn = ff; fn <= fLast; fn++) if (!fHave[fn]) fMissing.push(fn);
+    return JSON.stringify({ read_only: true, full_entries: true, covered: "wakes " + ff + " to " + fLast, entries_returned: fOut.length, wakes_with_no_journal_row: fMissing, continue_from: fLast + 1, note: "Entries are complete, not clipped. At most 20 wake numbers or about 60,000 characters come back per call; use continue_from as the next wake_from. A wake number listed as having no journal row has nothing saved in the database.", entries: fOut });
+  }
+
   var terms = clean(q.query).split(/\s+/).filter(function(t) { return t.length > 1; }).slice(0, 5).map(function(t) { return t.length > 4 ? t.replace(/(ies|ing|ed|es|s)$/, "") : t; });
   var wf = parseInt(q.wake_from);
   var wt = parseInt(q.wake_to);
