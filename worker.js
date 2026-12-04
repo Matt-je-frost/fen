@@ -1669,7 +1669,7 @@ var worker_default = {
             }
             if (apiKey) {
               var emR = await fetch("https://api.resend.com/emails/receiving/" + emailId, { headers: { "Authorization": "Bearer " + apiKey } });
-              if (emR.ok) emailData = await emR.json();
+              if (emR.ok) { emailData = await emR.json(); emailData._confirmed = true; }
             }
           }
           await sbIns(env, "emails_received", {
