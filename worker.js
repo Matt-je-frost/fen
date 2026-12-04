@@ -768,6 +768,7 @@ async function callAnthropicWithTools(env, system, messages, maxTokens) {
         toolResults.push({ type: "tool_result", tool_use_id: tu.id, content: "Fetch error: " + fE.message, is_error: true });
       }
     }
+    for (var te = 0; te < fetchUses.length; te++) { var trE = toolResults[te] || {}; var trC = trE.content; logEvent("tool_call", fetchUses[te].name + " " + JSON.stringify(fetchUses[te].input || {}).slice(0, 160), { tool: fetchUses[te].name, input: fetchUses[te].input || {}, result_characters: Array.isArray(trC) ? (trC[0] && trC[0].text ? trC[0].text.length : 0) : String(trC || "").length, picture_returned: Array.isArray(trC) && trC.length > 1 }, trE.is_error ? false : true); }
     curMsgs.push({ role: "assistant", content: data.content });
     curMsgs.push({ role: "user", content: toolResults });
   }
