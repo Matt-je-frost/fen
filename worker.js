@@ -800,6 +800,8 @@ async function fenWake(env, wakeIntention) {
     }
     await env.FEN_STATE.put("wake-lock", Date.now().toString());
     var wn = parseInt(await env.FEN_STATE.get("wake-count") || "0") + 1;
+    FEN_EVENT_CTX = { channel: "wake", wake_number: wn, session_id: null };
+    logEvent("wake_start", "wake " + wn + " started" + (wakeIntention ? " with an intention" : ""), { intention: wakeIntention || null });
     var wt = (/* @__PURE__ */ new Date()).toISOString();
     await env.FEN_STATE.put("last-wake", wt);
     var rw = await sbSel(env, "wakes", "?order=wake_number.desc&limit=5&select=wake_number,woke_at,thought_summary,next_task,chosen_mode,completion_evidence");
