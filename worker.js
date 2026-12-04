@@ -357,7 +357,7 @@ async function fenRecall(env, q) {
     return JSON.stringify({ read_only: true, wake: o, memories_saved_with_this_wake_number: om || [] });
   }
 
-  var terms = clean(q.query).split(/\s+/).filter(function(t) { return t.length > 1; }).slice(0, 5);
+  var terms = clean(q.query).split(/\s+/).filter(function(t) { return t.length > 1; }).slice(0, 5).map(function(t) { return t.length > 4 ? t.replace(/(ies|ing|ed|es|s)$/, "") : t; });
   var wf = parseInt(q.wake_from);
   var wt = parseInt(q.wake_to);
   var df = day(q.date_from);
