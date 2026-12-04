@@ -2021,6 +2021,7 @@ var worker_default = {
           logEvent("api_call", method + " " + endpoint + (apiResult ? " - " + String(apiResult.action || "").slice(0, 160) : " - not a recognised call, nothing was done"), { sent: data, result: apiResult ? { success: apiResult.success, action: apiResult.action } : null }, apiResult ? apiResult.success === true : false);
           apiCalls.push({ call: match[0], result: apiResult });
         } catch (e) {
+          logEvent("api_call", method + " " + endpoint + " - failed with an error: " + String(e.message).slice(0, 160), { sent: data, error: e.message }, false);
           apiCalls.push({ call: match[0], error: e.message });
         }
       }
