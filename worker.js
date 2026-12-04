@@ -3,7 +3,7 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 
 // worker.js
 var CONFIG = {
-  anthropicModel: "claude-sonnet-4-20250514",
+  anthropicModel: "claude-sonnet-5-5",
   supabaseUrl: "https://auigfknbpdzeizhrllgx.supabase.co",
   mondayDocObjectId: "5092831158"
 };
