@@ -1903,7 +1903,7 @@ var worker_default = {
     if (url.pathname === "/self/data") {
       try {
         if (request.method === "GET") {
-          return J(await sbSel(env, url.searchParams.get("table") || "wakes", url.searchParams.get("params") || "") || []);
+          if ((url.searchParams.get("table") || "").toLowerCase().indexOf("fen_config") >= 0) return J({ error: "fen_config is not readable through this endpoint" }, 403); return J(await sbSel(env, url.searchParams.get("table") || "wakes", url.searchParams.get("params") || "") || []);
         }
         if (request.method === "POST") {
           var b3 = await request.json();
