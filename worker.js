@@ -352,7 +352,7 @@ async function fenRenderPng(env, body) {
   // Renders a URL or an HTML string to a PNG with Cloudflare Browser Run. Returns base64, or null on any failure.
   var acc = env.CLOUDFLARE_ACCOUNT_ID;
   var tok = env.CLOUDFLARE_API_TOKEN;
-  if (!acc || !tok) return null;
+  fenRenderPng.lastError = ""; if (!acc || !tok) { fenRenderPng.lastError = "no Cloudflare credentials"; return null; }
   var r = await fetch("https://api.cloudflare.com/client/v4/accounts/" + acc + "/browser-rendering/screenshot", {
     method: "POST",
     headers: { "Authorization": "Bearer " + tok, "Content-Type": "application/json" },
